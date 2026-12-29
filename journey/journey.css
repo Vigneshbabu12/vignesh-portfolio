@@ -134,6 +134,23 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .room::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:.13;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
 .room > *{position:absolute;will-change:transform,opacity}
+/* the valley behind the room, in the project's own colour (the case study's backdrop): the painted layers keep their
+   light and shade and take their hue from the colour underneath (blend: luminosity) */
+.room > .room-bg{inset:0;overflow:hidden;isolation:isolate;pointer-events:none;will-change:auto;
+  background:
+    radial-gradient(90% 80% at 68% 30%,color-mix(in srgb,var(--c) 62%,#fff) 0%,transparent 62%),
+    radial-gradient(70% 60% at 8% 100%,color-mix(in srgb,var(--c) 70%,#000) 0%,transparent 70%),
+    var(--c)}      /* the colour the painting takes its hue from has to sit inside the same isolated group */
+.room-bg img{position:absolute;max-width:none;mix-blend-mode:luminosity}
+.room-bg .b-mount{left:50%;bottom:27%;width:max(112vw,150svh);margin-left:calc(max(112vw,150svh) / -2);opacity:.5}
+.room-bg .b-hills{left:50%;bottom:-5%;width:max(112vw,165svh);margin-left:calc(max(112vw,165svh) / -2);opacity:.72}
+.room-bg .b-tree{bottom:-9%;height:96%;width:auto;opacity:.8}
+.room-bg .b-tree.l{left:-6vw}
+.room-bg .b-tree.r{right:-5vw}
+.room-bg::after{content:'';position:absolute;inset:0;
+  background:
+    linear-gradient(to bottom,var(--c) 0%,color-mix(in srgb,var(--c) 60%,transparent) 30%,transparent 60%),
+    radial-gradient(120% 100% at 50% 34%,transparent 52%,color-mix(in srgb,var(--c) 30%,rgba(0,0,0,.5)) 100%)}
 .room-title{inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:0 6vw;color:var(--cream)}
 .room-title h2{font-weight:900;font-stretch:125%;text-transform:uppercase;line-height:.92;letter-spacing:-.02em;font-size:clamp(40px,9vw,168px)}
 .room-title h2 span{display:block}
@@ -149,12 +166,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .shot.bare{box-shadow:none;border-radius:0;filter:drop-shadow(0 40px 60px rgba(0,0,0,.5))}
 .shot.bare img{background:transparent;border-radius:0}
 .facts{left:clamp(16px,5vw,84px);top:50%;width:min(36vw,470px);transform:translateY(-50%);display:grid;gap:12px}
-.fact{padding:16px 18px;border-radius:16px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);
+.fact{padding:16px 18px;border-radius:16px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
   font-size:clamp(15px,1.15vw,18px);line-height:1.42;opacity:0;will-change:transform,opacity}
 .fact i{display:block;font-family:var(--fm);font-style:normal;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.8;margin-bottom:6px}
-.fact.lead{background:none;border:0;padding:0 2px;font-size:clamp(19px,1.7vw,27px);line-height:1.25;letter-spacing:-.01em}
+.fact.lead{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0 2px;font-size:clamp(19px,1.7vw,27px);line-height:1.25;letter-spacing:-.01em}
 .fact.lead h3{font-size:clamp(30px,3.4vw,54px);font-weight:500;letter-spacing:-.03em;line-height:1;margin-bottom:12px}
-.fact.cta{background:none;border:0;padding:4px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.fact.cta{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding:4px 0 0;display:flex;flex-wrap:wrap;gap:8px}
 .fact.cta a{padding:11px 16px;border-radius:999px;background:var(--cream);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;
   transition:transform .2s var(--glide)}
 .fact.cta a:hover{transform:translateY(-2px)}
@@ -192,6 +209,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .note.stats > div{padding:2px 6px}
   .note.stats b{font-size:34px}
   .note.stats div > span{margin-top:10px}
+  /* the room's valley on a phone (as on the case study): no side trees, and a deeper wash of the project's colour so the words stay easy to read */
+  .room-bg .b-tree{display:none}
+  .room-bg .b-mount{bottom:30%}
+  .room-bg .b-hills{opacity:.6}
+  .room-bg::after{background:
+    linear-gradient(to bottom,var(--c) 0%,color-mix(in srgb,var(--c) 60%,transparent) 26%,transparent 52%),
+    linear-gradient(to bottom,transparent 34%,color-mix(in srgb,color-mix(in srgb,var(--c) 70%,#000) 62%,transparent) 78%)}
+  .fact.cta a.ghost{background:rgba(255,255,255,.2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   /* a room on a phone: a page you scroll. A big screenshot first, then the words with room to breathe, the links last
      (journey.js slides the column up as the scroll goes on) */
   .room.on{display:block;padding:calc(54px + 1svh + 30px) 20px 0}
@@ -202,7 +227,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .shot.phone{border-radius:30px;padding:5px}.shot.phone img{border-radius:25px}
   /* the facts sit on the room itself, no boxes: problem | solution side by side with a hairline between, impact under a second one */
   .facts{transform:none;display:grid;grid-template-columns:1fr 1fr;column-gap:0;row-gap:28px}
-  .fact{padding:0;border:0;border-radius:0;background:none;font-size:16px;line-height:1.5}
+  .fact{padding:0;border:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;font-size:16px;line-height:1.5}
   .fact.lead,.fact.cta,.fact[data-k="impact"]{grid-column:1 / -1}
   .fact[data-k="problem"]{padding-right:16px}
   .fact[data-k="solution"]{padding-left:16px;border-left:1px solid rgba(255,255,255,.32)}

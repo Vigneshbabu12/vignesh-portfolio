@@ -66,6 +66,7 @@
   // rooms
   rooms.innerHTML = PROJECTS.map((p, i) => `
     <section class="room" data-i="${i}" style="--c:${p.c}" aria-label="${esc(p.title)}">
+      <div class="room-bg" aria-hidden="true"><img class="b-mount" src="${HERE}img/mountains.webp" alt="" decoding="async"><img class="b-hills" src="${HERE}img/hills.webp" alt="" decoding="async"><img class="b-tree l" src="${HERE}img/t-banyan.webp" alt="" decoding="async"><img class="b-tree r" src="${HERE}img/t-pine.webp" alt="" decoding="async"></div>
       <p class="room-no">Gateway 0${i + 1} / 05</p>
       <div class="room-title"><h2><span>${p.name[0]}</span><span>${p.name[1]}</span></h2><p>${p.tag[0]}</p><p>${p.tag[1]}</p></div>
       <div class="shot-wrap"><div class="shot ${p.kind}"><img src="${p.shot}" alt="${esc(p.title)} — product screen" decoding="async"></div></div>
