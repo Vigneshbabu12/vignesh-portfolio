@@ -217,6 +217,7 @@
   const titleEl = $('#title'), leadEl = $('#lead'), noEl = $('#heroNo'), cover = $('#cover');
   // the two words either side of the next gateway: as large as their side allows
   const nA = $('#nA'), nB = $('#nB');
+  const GATE_TOP = .027;                                            // where the stone starts inside the gate picture (the rest above it is empty)
   function fit() {
     const W = next.clientWidth, phone = getComputedStyle(nA).textAlign === 'center', gw = $('#nGate').offsetWidth;
     const room = phone ? W - 32 : (W - gw) / 2 - Math.max(24, W * .035) - 12;
@@ -225,6 +226,11 @@
     nA.style.fontSize = nB.style.fontSize = '';                      // both words at one size: the longer one decides
     const wide = Math.max(nA.scrollWidth, nB.scrollWidth);
     if (wide > room) nA.style.fontSize = nB.style.fontSize = (parseFloat(getComputedStyle(nA).fontSize) * room / wide).toFixed(1) + 'px';
+    if (phone) {                                                     // stacked: the name sits midway between the kicker and the gate's lintel
+      const k = $('#nKicker'), g = $('#nGate'), em = parseFloat(getComputedStyle(nA).fontSize), kb = k.offsetTop + k.offsetHeight, gt = g.offsetTop + g.offsetHeight * GATE_TOP;
+      const wt = Math.max(kb + 10, (kb + gt) / 2 - em * .91).toFixed(1) + 'px';   // two lines: .92em apart, .9em tall
+      nA.style.setProperty('--wt', wt); nB.style.setProperty('--wt', wt);
+    } else { nA.style.removeProperty('--wt'); nB.style.removeProperty('--wt'); }
   }
 
   // one scroll handler: the bar, the hero drifting away, the cover settling, the active chapter
