@@ -482,8 +482,8 @@ ul,ol{list-style:none}
   .n-gate{z-index:1}
   .n-arrow{width:42px;height:42px;top:calc(100svh - 13svh - 25svh - 21px)}
   .n-arrow svg{width:20px;height:20px}
-  .n-arrow.prev{right:auto;left:8px}
-  .n-arrow.fwd{left:auto;right:8px}
+  .n-arrow.prev{right:auto;left:22px}
+  .n-arrow.fwd{left:auto;right:22px}
   .n-tree{height:54svh;bottom:9svh}
   .n-tree.l{left:-34vw}.n-tree.r{right:-30vw}
   .n-mount{bottom:38svh}.n-hills{bottom:20svh}.n-ground{height:34svh}.n-mist{bottom:22svh}

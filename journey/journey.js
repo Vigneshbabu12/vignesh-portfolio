@@ -108,14 +108,18 @@
   word(lastWalk, 'card low', '<h2><span>THANKS FOR</span><span>WALKING</span></h2><p>ONE LAST STOP — THE CASTLE</p>', [.12, .66]);
 
   /* ───────── scroll state ───────── */
-  let H = stage.clientHeight || innerHeight, t = 0, tt = 0, time = 0;
+  const probe = document.createElement('i');                      // 100svh in px: the unit of the scroll timeline (it must not change when a phone's toolbar hides)
+  probe.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100svh;visibility:hidden;pointer-events:none'; document.body.appendChild(probe);
+  const svh = () => probe.offsetHeight || stage.clientHeight || innerHeight;
+  let H = svh(), VH = stage.clientHeight || H, vhDirty = false, t = 0, tt = 0, time = 0;   // VH: the stage as it is on screen right now (100dvh)
   const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
   let SW = 1;
-  function layout() { H = stage.clientHeight || innerHeight; SW = stage.clientWidth || innerWidth; ride.style.height = Math.round((TOTAL + 1) * H) + 'px'; measure(); placePill(); measureLayers(LF); measureLayers(LE); }
+  function layout() { H = svh(); VH = stage.clientHeight || H; SW = stage.clientWidth || innerWidth; ride.style.height = Math.round((TOTAL + 1) * H) + 'px'; measure(); placePill(); measureLayers(LF); measureLayers(LE); }
   function measure() { t = clamp((window.pageYOffset || 0) / H, 0, TOTAL); }
   addEventListener('scroll', measure, { passive: true });
   let lastW = innerWidth;
-  addEventListener('resize', () => { if (innerWidth !== lastW || Math.abs((stage.clientHeight || innerHeight) - H) > 120) { lastW = innerWidth; layout(); resizeGL(); } });
+  addEventListener('resize', () => { if (innerWidth !== lastW || Math.abs(svh() - H) > 120) { lastW = innerWidth; layout(); resizeGL(); } });
+  if ('ResizeObserver' in window) new ResizeObserver(() => { const h = stage.clientHeight; if (h && h !== VH) { VH = h; vhDirty = true; } }).observe(stage);   // the toolbar came or went
   addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; mouse.tx = (e.clientX / innerWidth - .5) * 2; mouse.ty = (e.clientY / innerHeight - .5) * 2; }, { passive: true });
 
   /* ───────── chapter nav ───────── */
@@ -255,7 +259,7 @@
       },
       quad(t, r, c, uv, tint, alpha, wave) {
         const ox = r.x + c.ox * r.w, oy = r.y + c.oy * r.h, k = c.s;
-        const X = x => ((ox + (x - ox) * k + c.x) / SW) * 2 - 1, Y = y => 1 - ((oy + (y - oy) * k + c.y) / H) * 2;
+        const X = x => ((ox + (x - ox) * k + c.x) / SW) * 2 - 1, Y = y => 1 - ((oy + (y - oy) * k + c.y) / VH) * 2;
         const x0 = X(r.x), x1 = X(r.x + r.w), y0 = Y(r.y), y1 = Y(r.y + r.h);
         d.set([x0, y0, uv[0], uv[1], x1, y0, uv[2], uv[1], x0, y1, uv[0], uv[3], x1, y1, uv[2], uv[3]]);
         g.bufferData(g.ARRAY_BUFFER, d, g.DYNAMIC_DRAW); g.bindTexture(g.TEXTURE_2D, t.tx);
@@ -445,7 +449,7 @@
   /* birds: a few white egrets crossing the sky between the mountains and the castle.
      Small SVGs (sharp on any screen); both wings are drawn, one swept back and one forward, and they beat together. */
   const FLOCKS = [                                                 // T: seconds to cross, off: where in the crossing it starts, y/rise: height, hs: half a bird in screen heights
-    { n: 4, T: 70, off: .4, y: .258, rise: .02, hs: .015, a: .92, sd: 7 }
+    { n: 4, T: 70, off: .4, y: .258, rise: .02, hs: .015, a: .92, sd: 7, Tm: 30, ym: .335, hsm: .019 }   // …m: on a phone (quicker across the narrow screen, level with the flag)
   ];
   const birdsEl = $('#birds'), BIRDS = [];
   for (const f of FLOCKS) {                                        // a loose V behind a leader
@@ -453,7 +457,7 @@
     for (let i = 0; i < f.n; i++) {
       const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1, el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       el.setAttribute('viewBox', '-50 -50 100 100');
-      el.innerHTML = '<g filter="url(#bird-brush)">'                // painted, not drawn: no outline, soft brushy edges, light from above
+      el.innerHTML = (PHONE() ? '<g>' : '<g filter="url(#bird-brush)">')                // painted, not drawn: no outline, soft brushy edges, light from above
         + '<g transform="translate(9 -2.5)"><path class="wf" fill="url(#bird-far)" d="M9 0C12-12 15-26 20-40C7-31-4-15-8 0Z"/></g>'
         + '<path fill="url(#bird-body)" d="M-32 1C-22-4.5 2-8 18-4.5C25-3 31-6 36.5-5.6C39.5-5.4 41.5-4 41.5-2.8L41.5-2C35-.8 29 2.4 19 4.6C5 8-16 7-32 1Z"/>'
         + '<path fill="#d9a05a" d="M41-4L49-2.7L41.3-2Z"/>'
@@ -466,19 +470,19 @@
     const op = c ? c.o * alpha : 0;
     if (op < .004) { if (birdsEl.style.visibility !== 'hidden') birdsEl.style.visibility = 'hidden'; return; }
     birdsEl.style.visibility = 'visible'; birdsEl.style.opacity = op.toFixed(3);
-    const t = REDUCED ? 0 : time, ox = SW * .5, oy = H * .62;
+    const t = REDUCED ? 0 : time, ox = SW * .5, oy = H * .62, ph = PHONE();
     for (const b of BIRDS) {
-      const f = b.f, u = (t / f.T + f.off) % 1, hs = f.hs * H * b.sc;
-      const ph = t * b.w + b.s, gl_ = sm(.5, .9, Math.sin(t * .31 + b.s * 1.7)), amp = 1 - .85 * gl_;         // now and then a bird glides
-      const sy = Math.sin(ph + .4 * Math.sin(ph)) * .95 * amp + .12 + .25 * gl_, lag = Math.cos(ph) * .16 * amp;
+      const f = b.f, u = (t / (ph ? f.Tm : f.T) + f.off) % 1, hs = (ph ? f.hsm : f.hs) * H * b.sc, fy = ph ? f.ym : f.y;
+      const wb = t * b.w + b.s, gl_ = sm(.5, .9, Math.sin(t * .31 + b.s * 1.7)), amp = 1 - .85 * gl_;         // now and then a bird glides
+      const sy = Math.sin(wb + .4 * Math.sin(wb)) * .95 * amp + .12 + .25 * gl_, lag = Math.cos(wb) * .16 * amp;
       let x = (-.05 + 1.2 * u) * SW + b.ox * hs + Math.sin(t * .37 + b.s) * .25 * hs;
       const xb = x / SW, k = sm(.02, .17, xb) * (1 - sm(.83, .98, xb));                                   // 0 at either end of the crossing
-      let y = (f.y + f.rise * u + Math.sin(u * 9 + f.sd) * .012) * H + b.oy * hs + Math.sin(t * .6 + b.s * 2) * .2 * hs - sy * .05 * hs;
+      let y = (fy + f.rise * u + Math.sin(u * 9 + f.sd) * .012) * VH + b.oy * hs + Math.sin(t * .6 + b.s * 2) * .2 * hs - sy * .05 * hs;
       x = ox + (x - ox) * c.s + c.x; y = oy + (y - oy) * c.s + c.y;
       const h = hs * c.s, size = Math.round(h * 4) / 2;
       if (size !== b.size) { b.size = size; b.el.style.width = b.el.style.height = size + 'px'; }
       b.el.style.opacity = (f.a * k).toFixed(3);
-      const bl = k < .995 ? `blur(${((1 - k) * 2.6).toFixed(2)}px)` : 'none'; if (bl !== b.bl) { b.bl = bl; b.el.style.filter = bl; }   // far off they are soft and small
+      const bl = k < .995 ? `blur(${((1 - k) * (ph ? 1.4 : 2.6)).toFixed(2)}px)` : 'none'; if (bl !== b.bl) { b.bl = bl; b.el.style.filter = bl; }   // far off they are soft and small
       b.el.style.transform = `translate3d(${(x - h).toFixed(1)}px,${(y - h).toFixed(1)}px,0) scale(${(.7 + .3 * k).toFixed(3)})`;
       b.wn.setAttribute('transform', `matrix(1 0 ${lag.toFixed(3)} ${sy.toFixed(3)} 0 0)`);                 // wings beat by squashing about the shoulder
       b.wf.setAttribute('transform', `matrix(1 0 ${(-lag * .6).toFixed(3)} ${(sy * .9).toFixed(3)} 0 0)`);
@@ -516,7 +520,7 @@
     el.style.opacity = op.toFixed(3); el.style.visibility = op < .004 ? 'hidden' : 'visible';
     el.style.transform = `${base} translate3d(0,${((1 - i) * dy - (1 - o) * dy).toFixed(1)}px,0)`;
   }
-  const FACT = { lead: [[.28, .93], [.27, .41]], problem: [[.42, .93], [.42, .53]], solution: [[.53, .93], [.54, .65]], impact: [[.64, .93], [.66, .77]], cta: [[.74, .93], [.78, .93]] };
+  const FACT = { lead: [[.28, .93], [.27, .93]], problem: [[.42, .93], [.31, .93]], solution: [[.53, .93], [.34, .93]], impact: [[.64, .93], [.37, .93]], cta: [[.74, .93], [.4, .93]] };
   function room(R, r) {
     const ph = PHONE();
     show(R.no, r, .05, .95);
@@ -580,6 +584,7 @@
   if (arriving) setTimeout(land, 3000);
   let finShown = false, enterK = REDUCED ? 1 : 0, enterAt = 0, lastNow = performance.now(), camZ = 0, activeRoom = -1;
   function frame(now) {
+    if (vhDirty) { vhDirty = false; resizeGL(); measureLayers(LF); measureLayers(LE); }
     const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now; time += dt;
     if (enterK < 1 && enterAt) { const e = clamp((now - enterAt) / 1900); enterK = 1 - Math.pow(1 - e, 3); }
     // chapter jumps: fade to mist, move, fade back
