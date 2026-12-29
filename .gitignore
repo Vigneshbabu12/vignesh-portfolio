@@ -25,3 +25,6 @@ assets/vignesh-cutout-src.png
 assets/personas/*-src.jpg
 assets/personas/_*.jpg
 assets/personas/candidates.html
+
+# forest journey: source paintings (the site ships journey/img, built by journey/src/build.py)
+/journey/src/*.png

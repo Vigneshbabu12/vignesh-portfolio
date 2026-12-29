@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Case study — Vignesh B</title>
+<meta name="description" content="A case study by Vignesh B, product and visual designer: what is behind one of the gateways in the forest.">
+<meta name="theme-color" content="#1778cc">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@400;500&family=Caveat:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="case.css?v=15">
+<script>
+/* the room's colour, before anything paints: the page opens on the same flash the gateway left you in */
+(function () {
+  var C = { kanakku: '#1778cc', ringsizer: '#4a58d6', radius: '#6a4ad0', subscription: '#b24a95', bugtracker: '#d5602a' };
+  var k = new URLSearchParams(location.search).get('p');
+  document.documentElement.style.setProperty('--c', C[k] || C.kanakku);
+})();
+</script>
+</head>
+<body>
+
+<!-- the valley behind everything, tinted to the project's colour -->
+<div class="bg" aria-hidden="true">
+  <img class="b-mount" src="img/mountains.webp" alt="" decoding="async">
+  <img class="b-hills" src="img/hills.webp" alt="" decoding="async">
+  <img class="b-tree l" src="img/t-banyan.webp" alt="" decoding="async">
+  <img class="b-tree r" src="img/t-pine.webp" alt="" decoding="async">
+</div>
+
+<header class="top" id="top">
+  <a class="back" id="back" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back to the forest</span></a>
+  <nav class="chapters" id="chapters" aria-label="Chapters"><i class="pill" aria-hidden="true"></i></nav>
+  <a class="out" href="../assets/Vignesh-B-Resume.pdf?v=2" download="Vignesh-B-Resume.pdf">Résumé <span aria-hidden="true">↗</span></a>
+</header>
+<div class="prog" aria-hidden="true"><i id="bar"></i></div>
+
+<main id="page">
+  <!-- the room behind the gateway -->
+  <section class="hero" id="hero" aria-labelledby="title">
+    <p class="hero-no" id="heroNo"></p>
+    <h1 class="hero-title" id="title"></h1>
+    <p class="hero-lead" id="lead"></p>
+    <figure class="hero-cover" id="cover"></figure>
+  </section>
+
+  <!-- field notes: everything below is built by case.js from the case study's own content -->
+  <div class="paper" id="paper"></div>
+
+  <!-- the walk goes on -->
+  <section class="next" id="next" aria-label="Next gateway">
+    <div class="n-sky"></div>
+    <img class="n-mount" src="img/mountains.webp" alt="" loading="lazy" decoding="async">
+    <img class="n-hills" src="img/hills.webp" alt="" loading="lazy" decoding="async">
+    <div class="n-ground"></div>
+    <div class="n-mist"></div>
+    <p class="n-kicker" id="nKicker" aria-live="polite"></p>
+    <p class="n-word a" id="nA" aria-hidden="true"></p>
+    <p class="n-word b" id="nB" aria-hidden="true"></p>
+    <a class="n-gate" id="nGate" href="../">
+      <i class="n-glow" aria-hidden="true"></i>
+      <img class="n-portal" src="img/portal.webp" alt="" loading="lazy" decoding="async">
+      <img class="n-label" id="nLabel" alt="" loading="lazy" decoding="async">
+    </a>
+    <img class="n-tree l" src="img/t-oak.webp" alt="" loading="lazy" decoding="async">
+    <img class="n-tree r" src="img/t-autumn.webp" alt="" loading="lazy" decoding="async">
+    <button type="button" class="n-arrow prev" id="nPrev" aria-label="Previous gateway"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="n-arrow fwd" id="nNext" aria-label="Next gateway"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="n-cta" id="nCta"></div>
+  </section>
+</main>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Screenshot" hidden>
+  <button type="button" class="lb-x" aria-label="Close">✕</button>
+  <img alt="">
+</div>
+<div class="veil" id="veil" aria-hidden="true"></div>
+<noscript><p style="padding:120px 24px;color:#fff3df;font:600 18px/1.5 system-ui">This page builds itself with JavaScript. The same case study is on the <a href="../classic.html" style="color:inherit">classic site</a>.</p></noscript>
+
+<script src="case.js?v=17" defer></script>
+</body>
+</html>
