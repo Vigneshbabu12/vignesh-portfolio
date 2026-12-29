@@ -45,12 +45,12 @@
   const pathX = z => 3.0 * Math.sin(z * 0.045) + 1.3 * Math.sin(z * 0.11 + 1.3);
 
   /* ───────── timeline, in viewport heights ───────── */
-  const SEG = []; let TOTAL = 0;
+  const SEG = [], ROOM_LEN = 3.0; let TOTAL = 0;      // ROOM_LEN: screens of scroll a room lasts
   const add = (type, len, d = {}) => { SEG.push({ type, len, a: TOTAL, b: TOTAL + len, ...d }); TOTAL += len; };
   add('front', 1.3);
   add('walk', 4.2, { from: 0, to: GATE[0] - GAP, next: 0, intro: true });
   PROJECTS.forEach((p, i) => {
-    add('room', 3.0, { i });
+    add('room', ROOM_LEN, { i });
     if (i < PROJECTS.length - 1) add('walk', 1.5, { from: GATE[i] + PAST, to: GATE[i + 1] - GAP, prev: i, next: i + 1 });
   });
   add('walk', 2.0, { from: GATE[4] + PAST, to: ZEND, prev: 4, last: true });
@@ -81,7 +81,7 @@
       </div>
     </section>`).join('');
   const roomEls = $$('.room', rooms).map(el => ({
-    el, title: $('.room-title', el), no: $('.room-no', el), shot: $('.shot', el),
+    el, title: $('.room-title', el), no: $('.room-no', el), shot: $('.shot', el), wrap: $('.shot-wrap', el), col: $('.facts', el),
     facts: Object.fromEntries($$('.fact', el).map(f => [f.dataset.k, f]))
   }));
 
@@ -523,10 +523,19 @@
     el.style.opacity = op.toFixed(3); el.style.visibility = op < .004 ? 'hidden' : 'visible';
     el.style.transform = `${base} translate3d(0,${((1 - i) * dy - (1 - o) * dy).toFixed(1)}px,0)`;
   }
-  const FACT = { lead: [[.28, .93], [.27, .93]], problem: [[.42, .93], [.31, .93]], solution: [[.53, .93], [.34, .93]], impact: [[.64, .93], [.37, .93]], cta: [[.74, .93], [.4, .93]] };
+  const FACT = { lead: [[.28, .93], [.27, .93]], problem: [[.42, .93], [.31, .93]], solution: [[.53, .93], [.31, .93]], impact: [[.64, .93], [.34, .93]], cta: [[.74, .93], [.37, .93]] };
   function room(R, r) {
     const ph = PHONE();
-    show(R.no, r, .05, .95);
+    // a phone's room is a page: the column (screenshot, words, links) is taller than the screen and slides up as the scroll goes on,
+    // at close to the finger's own pace, with a short rest at the top and at the links. A column that fits is set a little down instead.
+    let pan = 0, lift = 0;
+    if (ph && R.col.offsetHeight) {
+      const over = R.col.offsetTop + R.col.offsetHeight + 30 - VH;
+      if (over > 0) { const span = Math.min(.44, over / (ROOM_LEN * H * .8)), r0 = .42 + (.44 - span) * .3; pan = over * clamp((r - r0) / span); }
+      else lift = -over * .4;
+    }
+    R.wrap.style.transform = R.col.style.transform = ph ? `translate3d(0,${(lift - pan).toFixed(1)}px,0)` : '';
+    show(R.no, r, .05, .95, pan ? `translate3d(0,${(-pan).toFixed(1)}px,0)` : '');
     // the name fills the room first, then steps back for the work
     const ti = sm(.03, .1, r), tq = sm(.2, .3, r);
     R.title.style.opacity = (ti * (1 - tq)).toFixed(3);

@@ -187,72 +187,45 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .f-tree.l2,.f-tree.r2{display:none}
   .note.l,.note.r{left:16px;right:16px;top:auto;bottom:16svh;max-width:none}
   .note.stats{bottom:9svh;padding:14px}
-  /* a room on a phone: everything on one screen. The words take the room they need, the screenshot gets the rest */
-  .room.on{display:flex;flex-direction:column;gap:12px;padding:calc(54px + 1svh + 28px) 16px max(16px,env(safe-area-inset-bottom))}
+  /* a room on a phone: a page you scroll. A big screenshot first, then the words with room to breathe, the links last
+     (journey.js slides the column up as the scroll goes on) */
+  .room.on{display:block;padding:calc(54px + 1svh + 30px) 20px 0}
   .room > .shot-wrap,.room > .facts{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:auto;height:auto;margin:0}
-  .shot-wrap{flex:1 1 0;min-height:14svh;container-type:size}
-  .shot{max-width:100cqw;max-height:100cqh}
-  .shot img{max-height:30svh;max-height:100cqh}
-  .shot.phone img{max-height:calc(30svh - 10px);max-height:calc(100cqh - 10px)}
-  .shot.phone{border-radius:26px;padding:5px}.shot.phone img{border-radius:21px}
+  .room > .facts{margin-top:30px}
+  .shot img{max-height:46svh}
+  .shot.phone img{max-height:calc(62svh - 10px)}
+  .shot.phone{border-radius:30px;padding:5px}.shot.phone img{border-radius:25px}
   /* the facts sit on the room itself, no boxes: problem | solution side by side with a hairline between, impact under a second one */
-  .facts{flex:none;transform:none;display:grid;grid-template-columns:1fr 1fr;column-gap:0;row-gap:14px}
-  .fact{padding:0;border:0;border-radius:0;background:none;font-size:14px;line-height:1.4}
+  .facts{transform:none;display:grid;grid-template-columns:1fr 1fr;column-gap:0;row-gap:28px}
+  .fact{padding:0;border:0;border-radius:0;background:none;font-size:16px;line-height:1.5}
   .fact.lead,.fact.cta,.fact[data-k="impact"]{grid-column:1 / -1}
-  .fact[data-k="problem"]{padding-right:14px}
-  .fact[data-k="solution"]{padding-left:14px;border-left:1px solid rgba(255,255,255,.32)}
-  .fact[data-k="impact"]{padding-top:12px;border-top:1px solid rgba(255,255,255,.32)}
-  .fact i{font-size:9.5px;margin-bottom:5px;opacity:.72}
-  .fact.lead{font-size:15px;line-height:1.3}
-  .fact.lead h3{font-size:26px;margin-bottom:6px}
-  .fact.cta{display:grid;justify-items:stretch;gap:8px;padding:2px 0 0}      /* one link per line, each the full width */
-  .fact.cta a{padding:13px 20px;font-size:15.5px;text-align:center;justify-content:center}
-  .room-no{top:calc(54px + 1svh);left:16px}
+  .fact[data-k="problem"]{padding-right:16px}
+  .fact[data-k="solution"]{padding-left:16px;border-left:1px solid rgba(255,255,255,.32)}
+  .fact[data-k="impact"]{padding-top:24px;border-top:1px solid rgba(255,255,255,.32)}
+  .fact i{font-size:11px;margin-bottom:8px;opacity:.75}
+  .fact.lead{font-size:18px;line-height:1.4}
+  .fact.lead h3{font-size:32px;margin-bottom:10px}
+  .fact.cta{display:grid;justify-items:stretch;gap:10px;padding:4px 0 0}      /* one link per line, each the full width */
+  .fact.cta a{padding:15px 22px;font-size:16px;text-align:center;justify-content:center}
+  .room-no{top:calc(54px + 1svh);left:20px}
   .sign{font-size:10.5px;padding:10px 14px}
   .end{bottom:3svh;padding:16px 12px}
   .end-links a{padding:10px 13px;font-size:13px}
 }
-/* shorter phones: the words tighten in steps, so the screenshot keeps some room */
-@media(max-width:599px) and (max-height:700px){
-  .room.on{gap:10px}
-  .facts{row-gap:12px}
-  .fact{font-size:13.5px;line-height:1.36}
-  .fact.lead{font-size:14.5px}
-  .fact.lead h3{font-size:25px;margin-bottom:5px}
-  .fact.cta{gap:7px}
-  .fact.cta a{padding:12px 20px;font-size:15px}
-}
-@media(max-width:599px) and (max-height:650px){
-  .room.on{gap:8px;padding-bottom:12px}
-  .shot-wrap{min-height:12svh}
-  .facts{row-gap:9px}
-  .fact{font-size:13px;line-height:1.32}
-  .fact i{margin-bottom:2px}
-  .fact[data-k="problem"]{padding-right:11px}
-  .fact[data-k="solution"]{padding-left:11px}
-  .fact[data-k="impact"]{padding-top:8px}
-  .fact.lead{font-size:13.5px}
-  .fact.lead h3{font-size:22px;margin-bottom:4px}
-  .fact.cta{gap:6px}
-  .fact.cta a{padding:10px 16px;font-size:14px}
-}
-@media(max-width:599px) and (max-height:600px){
-  .fact.cta{grid-template-columns:1fr 1fr}      /* too short to stack three: the two side links share a row */
-  .fact.cta a:first-child,.fact.cta a:last-child:nth-child(2){grid-column:1 / -1}
-}
-/* a tablet held upright: the phone's one-screen room, with bigger words in a centred column */
+/* a tablet held upright: the phone's room, with bigger words in a centred column */
 @media(min-width:600px) and (max-width:820px){
-  .room.on{gap:20px;padding-bottom:28px}
-  .room > .facts{align-self:center;width:min(600px,100%);row-gap:20px}
-  .fact{font-size:17px;line-height:1.45}
-  .fact i{font-size:10.5px;margin-bottom:7px}
-  .fact[data-k="problem"]{padding-right:22px}
-  .fact[data-k="solution"]{padding-left:22px}
-  .fact[data-k="impact"]{padding-top:18px}
-  .fact.lead{text-align:center;font-size:21px}
-  .fact.lead h3{font-size:40px;margin-bottom:10px}
+  .room.on{padding-left:32px;padding-right:32px}
+  .shot img{max-height:48svh}
+  .shot.phone img{max-height:calc(52svh - 16px)}
+  .room > .facts{width:min(620px,100%);margin:36px auto 0;row-gap:30px}
+  .fact{font-size:18px}
+  .fact i{font-size:11.5px}
+  .fact[data-k="problem"]{padding-right:24px}
+  .fact[data-k="solution"]{padding-left:24px}
+  .fact.lead{text-align:center;font-size:22px}
+  .fact.lead h3{font-size:42px;margin-bottom:12px}
   .fact.cta{display:flex;justify-content:center}
-  .fact.cta a{padding:13px 20px;font-size:15px;text-align:left}
+  .fact.cta a{padding:14px 22px;font-size:16px;text-align:left}
 }
 @media(prefers-reduced-motion:reduce){
   .cue i{animation:none}
