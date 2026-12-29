@@ -209,13 +209,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .note.stats > div{padding:2px 6px}
   .note.stats b{font-size:34px}
   .note.stats div > span{margin-top:10px}
-  /* the room's valley on a phone (as on the case study): no side trees, and a deeper wash of the project's colour so the words stay easy to read */
+  /* the room's valley on a phone (as on the case study): no side trees, under a dark wash of the project's colour so the words are easy to read
+     (the very top keeps the plain colour, to meet the browser's own bar) */
   .room-bg .b-tree{display:none}
   .room-bg .b-mount{bottom:30%}
   .room-bg .b-hills{opacity:.6}
+  .room-bg{--deep:color-mix(in srgb,var(--c) 50%,#000)}
   .room-bg::after{background:
-    linear-gradient(to bottom,var(--c) 0%,color-mix(in srgb,var(--c) 60%,transparent) 26%,transparent 52%),
-    linear-gradient(to bottom,transparent 34%,color-mix(in srgb,color-mix(in srgb,var(--c) 70%,#000) 62%,transparent) 78%)}
+    linear-gradient(to bottom,var(--c) 0%,transparent 30%),
+    linear-gradient(to bottom,transparent 0%,color-mix(in srgb,var(--deep) 62%,transparent) 32%,color-mix(in srgb,var(--deep) 76%,transparent) 100%)}
   .fact.cta a.ghost{background:rgba(255,255,255,.2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   /* a room on a phone: a page you scroll. A big screenshot first, then the words with room to breathe, the links last
      (journey.js slides the column up as the scroll goes on) */
