@@ -115,6 +115,9 @@
   const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
   let SW = 1;
   function layout() { H = svh(); VH = stage.clientHeight || H; SW = stage.clientWidth || innerWidth; ride.style.height = Math.round((TOTAL + 1) * H) + 'px'; measure(); placePill(); measureLayers(LF); measureLayers(LE); }
+  // a phone browser colours its own bars from the page behind the stage: inside a room that is the room's colour, not the sky's
+  const themeMeta = document.querySelector('meta[name="theme-color"]'), THEME0 = themeMeta ? themeMeta.content : '';
+  function tint(c) { document.body.style.backgroundColor = c; if (themeMeta) themeMeta.content = c || THEME0; }
   function measure() { t = clamp((window.pageYOffset || 0) / H, 0, TOTAL); }
   addEventListener('scroll', measure, { passive: true });
   let lastW = innerWidth;
@@ -619,7 +622,7 @@
     front.style.visibility = s.type === 'front' ? 'visible' : 'hidden';
     if (!glOK) front.style.opacity = frontOp.toFixed(3);
     if (finOn !== finShown) { finShown = finOn; finale.style.visibility = finOn ? 'visible' : 'hidden'; if (!finOn) endEl.style.visibility = 'hidden'; }
-    if (room_i !== activeRoom) { roomEls.forEach((R, i) => R.el.classList.toggle('on', i === room_i)); activeRoom = room_i; }
+    if (room_i !== activeRoom) { roomEls.forEach((R, i) => R.el.classList.toggle('on', i === room_i)); activeRoom = room_i; tint(PROJECTS[room_i] ? PROJECTS[room_i].c : ''); }
     for (const c of CUES) {
       if (c.seg === s) { const [a, b] = PHONE() ? c.m : c.d; show(c.el, p, a, b, c.base); }
       else if (c.el.style.visibility !== 'hidden') { c.el.style.opacity = 0; c.el.style.visibility = 'hidden'; }
