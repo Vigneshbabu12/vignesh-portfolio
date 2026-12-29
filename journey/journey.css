@@ -136,7 +136,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .room > *{position:absolute;will-change:transform,opacity}
 /* the valley behind the room, in the project's own colour (the case study's backdrop): the painted layers keep their
    light and shade and take their hue from the colour underneath (blend: luminosity) */
-.room > .room-bg{inset:0;overflow:hidden;isolation:isolate;pointer-events:none;will-change:auto;
+.room > .room-bg{--deep:color-mix(in srgb,var(--c) 50%,#000);inset:0;overflow:hidden;isolation:isolate;pointer-events:none;will-change:auto;
   background:
     radial-gradient(90% 80% at 68% 30%,color-mix(in srgb,var(--c) 62%,#fff) 0%,transparent 62%),
     radial-gradient(70% 60% at 8% 100%,color-mix(in srgb,var(--c) 70%,#000) 0%,transparent 70%),
@@ -150,7 +150,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .room-bg::after{content:'';position:absolute;inset:0;
   background:
     linear-gradient(to bottom,var(--c) 0%,color-mix(in srgb,var(--c) 60%,transparent) 30%,transparent 60%),
-    radial-gradient(120% 100% at 50% 34%,transparent 52%,color-mix(in srgb,var(--c) 30%,rgba(0,0,0,.5)) 100%)}
+    radial-gradient(120% 100% at 50% 34%,transparent 52%,color-mix(in srgb,var(--c) 30%,rgba(0,0,0,.5)) 100%),
+    linear-gradient(to bottom,transparent 0%,color-mix(in srgb,var(--deep) 26%,transparent) 30%,color-mix(in srgb,var(--deep) 34%,transparent) 100%)}      /* a light dark wash, so the words read easily */
 .room-title{inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:0 6vw;color:var(--cream)}
 .room-title h2{font-weight:900;font-stretch:125%;text-transform:uppercase;line-height:.92;letter-spacing:-.02em;font-size:clamp(40px,9vw,168px)}
 .room-title h2 span{display:block}
@@ -214,7 +215,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .room-bg .b-tree{display:none}
   .room-bg .b-mount{bottom:30%}
   .room-bg .b-hills{opacity:.6}
-  .room-bg{--deep:color-mix(in srgb,var(--c) 50%,#000)}
   .room-bg::after{background:
     linear-gradient(to bottom,var(--c) 0%,transparent 30%),
     linear-gradient(to bottom,transparent 0%,color-mix(in srgb,var(--deep) 62%,transparent) 32%,color-mix(in srgb,var(--deep) 76%,transparent) 100%)}
