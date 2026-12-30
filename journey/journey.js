@@ -145,6 +145,28 @@
   if ('ResizeObserver' in window) new ResizeObserver(() => { const h = stage.clientHeight; if (h && h !== VH) { VH = h; vhDirty = true; } }).observe(stage);   // the toolbar came or went
   addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; mouse.tx = (e.clientX / innerWidth - .5) * 2; mouse.ty = (e.clientY / innerHeight - .5) * 2; }, { passive: true });
 
+  /* ───────── taps ─────────
+     On a phone a tap on a link or a button has to work the first time. iOS sends no click when the touch lands while the page
+     is still gliding (it takes the touch as "stop"), or when it reads the touch as a hover; the touch itself always arrives.
+     So a short, still touch on a link or button is followed here, and the click the browser may still send for it is dropped. */
+  let tap = null, tapAt = -1e4, tapOwn = false, scY = window.pageYOffset || 0, scT = 0, scV = 0;
+  addEventListener('scroll', () => { const n = performance.now(), y = window.pageYOffset || 0; scV = Math.abs(y - scY) / Math.max(1, n - scT); scY = y; scT = n; }, { passive: true });
+  const tapEl = e => e.target && e.target.closest ? e.target.closest('a[href],button') : null;
+  document.addEventListener('touchstart', e => {
+    const el = e.touches.length === 1 ? tapEl(e) : null, n = performance.now();
+    tap = el && !(n - scT < 90 && scV > 1.5) ? { el, x: e.touches[0].clientX, y: e.touches[0].clientY, t: n } : null;   // not a flick caught in full flight
+  }, { passive: true });
+  document.addEventListener('touchmove', e => { if (tap && Math.hypot(e.touches[0].clientX - tap.x, e.touches[0].clientY - tap.y) > 10) tap = null; }, { passive: true });
+  document.addEventListener('touchcancel', () => { tap = null; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const k = tap, n = performance.now(); tap = null;
+    if (!k || n - k.t > 600 || !k.el.isConnected) return;                // a long press is the browser's own (its link menu)
+    const c = e.changedTouches[0]; if (!c || Math.hypot(c.clientX - k.x, c.clientY - k.y) > 10) return;
+    if (e.cancelable) e.preventDefault();
+    tapAt = n; tapOwn = true; try { k.el.click(); } finally { tapOwn = false; }
+  }, { passive: false });
+  document.addEventListener('click', e => { if (!tapOwn && performance.now() - tapAt < 700 && tapEl(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
+
   /* ───────── chapter nav ───────── */
   const chapters = $('#chapters'), pill = $('.pill', chapters), tabs = $$('button', chapters);
   const targets = { front: 0, about: introWalk.a + introWalk.len * .12, work: firstRoom.a + .22 * firstRoom.len, finale: TOTAL };

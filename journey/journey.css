@@ -24,7 +24,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   box-shadow:0 10px 30px -14px rgba(30,10,40,.6)}
 .chapters button{position:relative;z-index:1;height:32px;padding:0 15px;border-radius:999px;color:var(--cream);
   font-weight:600;font-size:14px;letter-spacing:.01em;opacity:.78;transition:opacity .2s}
-.chapters button.on,.chapters button:hover{opacity:1}
+.chapters button.on{opacity:1}
+@media(hover:hover){.chapters button:hover{opacity:1}}
 .chapters button:focus-visible,.out:focus-visible,.brand:focus-visible{outline:2px solid var(--cream);outline-offset:2px}
 .pill{position:absolute;left:0;top:3px;height:32px;width:60px;border-radius:999px;background:var(--cream);opacity:.2;
   transition:transform .45s var(--glide),width .45s var(--glide)}
@@ -91,7 +92,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .end-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .end-links a{padding:11px 16px;border-radius:999px;background:var(--plum);color:var(--cream);text-decoration:none;font-weight:600;font-size:14px;
   transition:transform .2s var(--glide),background .2s}
-.end-links a:hover{transform:translateY(-2px);background:#221229}
+@media(hover:hover){.end-links a:hover{transform:translateY(-2px);background:#221229}}
 .end-links a.ghost{background:rgba(255,243,223,.9);color:var(--ink)}
 
 /* ── words in the forest ── */
@@ -175,7 +176,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .fact.cta{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding:4px 0 0;display:flex;flex-wrap:wrap;gap:8px}
 .fact.cta a{padding:11px 16px;border-radius:999px;background:var(--cream);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;
   transition:transform .2s var(--glide)}
-.fact.cta a:hover{transform:translateY(-2px)}
+@media(hover:hover){.fact.cta a:hover{transform:translateY(-2px)}}   /* only with a real pointer: on a touch screen a hover must not stand between a tap and its click */
 .fact.cta a.ghost{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.3)}
 
 /* ── transitions ── */
@@ -296,7 +297,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .steps span{margin-right:8px;font-family:var(--fm);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,246,234,.55)}
 .steps button{appearance:none;-webkit-appearance:none;border:0;background:none;cursor:pointer;height:30px;min-width:38px;padding:0 9px;border-radius:999px;
   font-family:var(--fm);font-size:12px;letter-spacing:.08em;color:rgba(255,246,234,.5);transition:color .3s ease,background-color .3s ease}
-.steps button:hover{color:#fff6ea}
+@media(hover:hover){.steps button:hover{color:#fff6ea}}
 .steps button.done{color:color-mix(in srgb,var(--c) 42%,#fff)}
 .steps button.on{background:var(--c);color:#fff}
 .steps button:focus-visible{outline:2px solid #fff6ea;outline-offset:1px}
