@@ -35,7 +35,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="journey/img/sky.jpg">
 <link rel="preload" as="image" href="journey/img/castle.webp?2">
-<link rel="stylesheet" href="journey/journey.css?v=38">
+<link rel="stylesheet" href="journey/journey.css?v=39">
 <script>
 /* coming back from a case study: stay covered until the forest is drawn at the right spot,
    so the valley, an empty canvas and the last gateway's flash never show on the way in */
@@ -74,6 +74,7 @@
     <!-- the forest: WebGL billboards, a ground plane, fog -->
     <canvas id="world" role="img" aria-label="A hand-painted forest. Scrolling walks a dirt path between pines, oaks and standing stones toward a stone gateway glowing with light."></canvas>
     <div class="rays" aria-hidden="true"></div>
+    <canvas id="fx" aria-hidden="true"></canvas>
     <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
       <filter id="bird-brush" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
         <feTurbulence type="fractalNoise" baseFrequency=".34" numOctaves="2" seed="7" result="n"/>
@@ -137,10 +138,11 @@
 
     <div class="flash" id="flash" aria-hidden="true"></div>
     <div class="veil" id="veil" aria-hidden="true"></div>
+    <nav class="steps" id="steps" aria-label="Gateways"></nav>
     <p class="cue" id="cue">Scroll <i></i></p>
   </div>
 </main>
 
-<script src="journey/journey.js?v=30" defer></script>
+<script src="journey/journey.js?v=31" defer></script>
 </body>
 </html>

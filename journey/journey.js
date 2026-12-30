@@ -4,7 +4,14 @@
      winding path) → five stone gateways, each opening onto a project room →
      the castle (contact).
    The forest is real 3D: painted sprites placed in world space, a ground
-   plane ray-cast in the fragment shader, distance fog per chapter. */
+   plane ray-cast in the fragment shader, distance fog per chapter.
+
+   The year turns at every gateway —
+   spring to Gate 01, then summer, monsoon, autumn, winter, and spring again at
+   the castle. The same paintings, repainted in the shaders by where each tree
+   and each piece of ground stands; motes, rain, leaves, snow and petals fall.
+   Between gateways the path leaves the straight line (a bend right, a bend left,
+   an S, a skewed bend), so the next gateway comes into view round a corner. */
 (() => {
   'use strict';
   const HERE = new URL('.', document.currentScript.src).href, ASSETS = new URL('../assets/', HERE).href;   // journey/ and assets/
@@ -42,7 +49,19 @@
   /* ───────── world layout ───────── */
   const GATE = [46, 84, 122, 160, 198];          // z of each gateway
   const GAP = 1.7, PAST = 1.6, ZEND = 236;
-  const pathX = z => 3.0 * Math.sin(z * 0.045) + 1.3 * Math.sin(z * 0.11 + 1.3);
+  // between gateways the path swings off the straight line and back: BEND is a wide curve to one side, SWAY an S laid over it.
+  // It is flat again at each gateway, so you always step through one head-on; the walk to Gate 01 and the walk to the castle are as they were.
+  const BEND = [11, -12, 0, -9], SWAY = [0, 0, 7.5, 4.5], SPAN = 38;
+  const bend = z => { let x = 0; for (let i = 0; i < 4; i++) { const u = clamp((z - GATE[i]) / SPAN), q = Math.sin(Math.PI * u); x += q * q * (BEND[i] + SWAY[i] * Math.sin(2 * Math.PI * u)); } return x; };
+  const lean = z => Math.hypot(1, bend(z + .5) - bend(z - .5));     // how much wider a sideways offset must be to stay the same distance from a slanting path
+  const pathX = z => 3.0 * Math.sin(z * 0.045) + 1.3 * Math.sin(z * 0.11 + 1.3) + bend(z);
+  const look = z => { const g = GATE.find(g => g > z + .4), zt = g != null ? Math.min(z + 7, Math.max(g, z + 1.5)) : z + 7; return Math.atan2(pathX(zt) - pathX(z), zt - z); };   // heading: down the path, never past the gateway ahead
+
+  /* ───────── seasons ─────────
+     0 spring (as painted) · 1 summer · 2 monsoon · 3 autumn · 4 winter · 5 spring again.
+     The world changes just past each gateway (in the shaders, by a thing's own z); the air changes while you are inside the room. */
+  const camSeason = z => { let f = 0; for (const g of GATE) f += sm(g - 1.5, g + 1.5, z); return f; };
+  const mixS = (f, table) => { const i = Math.min(table.length - 2, Math.floor(f)), k = clamp(f - i); return table[i].map((v, j) => lerp(v, table[i + 1][j], k)); };
 
   /* ───────── timeline, in viewport heights ───────── */
   const SEG = [], ROOM_LEN = 3.0; let TOTAL = 0;      // ROOM_LEN: screens of scroll a room lasts
@@ -135,6 +154,32 @@
   let jumpK = 0, jumpTo = null, jumpDir = 0;
   tabs.forEach(b => b.addEventListener('click', () => { jumpTo = targets[b.dataset.go]; jumpDir = 1; }));
 
+  /* ───────── gateway steps ─────────
+     A small strip at the foot of the screen through the five gateways: how many there are, which you have passed,
+     and how far the walk to the next one has come. A number jumps to that gateway. */
+  const stepsEl = $('#steps'), STEP = { v: -9, on: -2, op: -1, b: [], t: [] };
+  if (stepsEl) {
+    stepsEl.innerHTML = '<span>Gate</span>' + PROJECTS.map((p, i) => `${i ? '<i><b></b></i>' : ''}<button type="button" style="--c:${p.c}" aria-label="Gateway 0${i + 1} — ${esc(p.title)}">0${i + 1}</button>`).join('');
+    STEP.b = $$('button', stepsEl); STEP.t = $$('i b', stepsEl);
+    const rm = SEG.filter(x => x.type === 'room');
+    STEP.b.forEach((b, i) => b.addEventListener('click', () => { jumpTo = rm[i].a + .22 * rm[i].len; jumpDir = 1; }));
+  }
+  function steps(s, p) {
+    if (!stepsEl) return;
+    let op = 0, v = -1, on = -1;                                     // v: gateways behind you, plus how far along the walk to the next
+    if (s.type === 'room') { v = on = s.i; op = PHONE() || VH < 720 ? 1 - sm(.18, .26, p) : 1; }   // a phone's room (or a short window's) needs its whole screen for reading
+    else if (s.type === 'walk') { v = s.intro ? -1 : s.prev + (s.last ? 0 : p); op = s.intro ? sm(.78, .86, p) : s.last ? 1 - sm(.04, .14, p) : 1; }
+    op = +op.toFixed(2);
+    if (op !== STEP.op) { STEP.op = op; stepsEl.style.opacity = op; stepsEl.style.visibility = op < .01 ? 'hidden' : 'visible'; }
+    if (!op) return;
+    if (on !== STEP.on || Math.floor(v) !== Math.floor(STEP.v)) STEP.b.forEach((b, i) => {
+      b.classList.toggle('on', i === on); b.classList.toggle('done', i <= v && i !== on);
+      if (i === on) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+    if (v !== STEP.v) STEP.t.forEach((t, i) => { t.style.transform = `scaleX(${clamp(v - i).toFixed(3)})`; });
+    STEP.on = on; STEP.v = v;
+  }
+
   /* ═════════ WebGL forest ═════════ */
   const canvas = $('#world');
   const gl = canvas.getContext('webgl', { alpha: false, antialias: true, premultipliedAlpha: false, powerPreference: 'high-performance' });
@@ -142,21 +187,49 @@
   let glOK = !!gl && !!g2, atlasMeta = null, sprites = [], ready = false, LW = null, LP = null, signMeta = {}; const ftex = {};
   const HI = glOK && gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision > 0 ? 'highp' : 'mediump';
 
+  const G_SEASON = `uniform float uGate[5];
+    float season(float z){ float f=0.0; for(int i=0;i<5;i++) f+=smoothstep(uGate[i]+0.2,uGate[i]+5.0,z); return f; }`;
+  // repaint one painted pixel for season s. seed: which autumn colour a tree takes · decid: 1 broadleaf, 0 evergreen, .5 a bush or a stone · up: 0 foot → 1 crown
+  const G_GRADE = `
+    float tri(float s,float k){ return max(0.0,1.0-abs(s-k)); }
+    vec3 grade(vec3 c, float s, float seed, float decid, float up){
+      float wS=tri(s,1.0), wM=tri(s,2.0), wA=tri(s,3.0), wW=tri(s,4.0);
+      float lum=dot(c,vec3(0.3,0.59,0.11));
+      float leaf=smoothstep(0.02,0.12,c.g-c.b)*smoothstep(-0.06,0.04,c.g-c.r*0.92)*(1.0-smoothstep(0.82,0.95,lum));   // green things
+      vec3 sat=vec3(lum)+(c-vec3(lum))*1.28;
+      c=mix(c, sat*vec3(0.88,1.03,0.76), leaf*wS*0.85);                                     // summer: a fuller, deeper green
+      c=mix(c, sat*vec3(0.72,0.92,0.82), wM*(0.3+leaf*0.55));                               // monsoon: wet, dark, cool
+      vec3 au=mix(mix(vec3(0.96,0.72,0.17),vec3(0.94,0.45,0.10),smoothstep(0.15,0.5,seed)),vec3(0.80,0.22,0.10),smoothstep(0.55,0.95,seed));
+      c=mix(c, au*(0.30+lum*1.45), leaf*wA*mix(0.12,0.95,decid));                           // autumn: gold, orange or red; evergreens stay green
+      float prop=1.0-abs(decid-0.5)*2.0;
+      vec3 sn=mix(vec3(0.62,0.70,0.85),vec3(1.0),smoothstep(0.16,0.52,lum));
+      float k=leaf*mix(smoothstep(0.2,0.42,lum)*0.9,0.93,decid);                            // winter: frost on a broadleaf, snow lying on a fir's boughs
+      k=max(k, mix(leaf,1.0,prop)*smoothstep(0.5,0.95,up+(lum-0.45)*0.5)*0.9);              // …and a cap of it on top of things
+      c=mix(c, sn, k*wW);
+      c=mix(c, vec3(lum)*vec3(0.95,0.98,1.06), (1.0-leaf)*(1.0-k)*wW*0.35);                 // bark and stone go cold
+      return c;
+    }`;
   const VS_BG = `attribute vec2 p; varying vec2 v; void main(){ v=p; gl_Position=vec4(p,0.,1.); }`;
   const FS_BG = `precision ${HI} float;
     varying vec2 v;
     uniform sampler2D uSky,uMnt,uHill,uGround;
-    uniform vec3 uCam,uFog,uTint; uniform float uAspect,uF,uYaw,uPitch,uFogNear,uFogFar,uTime;
-    float pathX(float z){ return 3.0*sin(z*0.045)+1.3*sin(z*0.11+1.3); }
+    uniform vec3 uCam,uFog,uTint,uSkyT; uniform float uAspect,uF,uYaw,uPitch,uFogNear,uFogFar,uTime,uSea,uSkyK,uHaze;
+    ${G_SEASON}${G_GRADE}
+    uniform float uBend[4],uSway[4];
+    float bendX(float z){ float x=0.0; for(int i=0;i<4;i++){ float u=clamp((z-uGate[i])/38.0,0.0,1.0), q=sin(3.14159265*u); x+=q*q*(uBend[i]+uSway[i]*sin(6.2831853*u)); } return x; }
+    float pathX(float z){ return 3.0*sin(z*0.045)+1.3*sin(z*0.11+1.3)+bendX(z); }
     void main(){
       float hy = uF*tan(uPitch);                                   // horizon, in ndc
       vec2 suv = vec2(v.x*0.5+0.5, v.y*0.5+0.5);
       vec3 col = texture2D(uSky, vec2(clamp(0.5+(suv.x-0.5)*0.84*min(1.0,uAspect/1.6)+uYaw*0.10,0.,1.), clamp(1.0-(suv.y*0.6+0.03),0.,1.))).rgb * mix(vec3(1.0),uTint,0.6);
+      // the season's own sky, horizon to zenith; the painted clouds stay as its light and shade
+      col = mix(col, mix(uFog,uSkyT,smoothstep(0.0,0.8,v.y-hy))*(0.62+dot(col,vec3(0.333))*0.5), uSkyK);
       // far layers sit on the horizon and slide with the camera's heading
       float my = (v.y-(hy-0.06))/0.74;
-      if(my>0.0 && my<1.0){ vec4 m = texture2D(uMnt, vec2(clamp(v.x/1.7*0.5+0.5+uYaw*0.22,0.,1.), 1.0-my)); col = mix(col, mix(m.rgb*uTint,uFog,0.42), m.a); }
+      if(my>0.0 && my<1.0){ vec4 m = texture2D(uMnt, vec2(clamp(v.x/1.7*0.5+0.5+uYaw*0.22,0.,1.), 1.0-my)); vec3 mc = mix(m.rgb, vec3(dot(m.rgb,vec3(0.3,0.59,0.11))*1.2+0.12), tri(uSea,4.0)*0.6); col = mix(col, mix(mc*uTint,uFog,0.42+uHaze*0.4), m.a); }
       float hyy = (v.y-(hy-0.14))/0.46;
-      if(hyy>0.0 && hyy<1.0){ vec4 h = texture2D(uHill, vec2(clamp(v.x/2.0*0.5+0.5+uYaw*0.4,0.,1.), 1.0-hyy)); col = mix(col, mix(h.rgb*uTint,uFog,0.3), h.a); }
+      if(hyy>0.0 && hyy<1.0){ vec2 hu = vec2(clamp(v.x/2.0*0.5+0.5+clamp(uYaw,-0.6,0.6)*0.4,0.,1.), 1.0-hyy); vec4 h = texture2D(uHill, hu);
+        vec3 hc = grade(h.rgb, uSea, 0.5+0.5*sin(hu.x*31.0)*sin(hu.y*19.0+hu.x*7.0), 0.6, 0.0); col = mix(col, mix(hc*uTint,uFog,0.3+uHaze*0.4), h.a); }
       col = mix(col, uFog, smoothstep(0.34,0.0,v.y-hy)*0.82);     // haze at the foot of the sky
       // ground: cast this pixel's ray onto y = 0
       vec3 dv = normalize(vec3(v.x*uAspect/uF, v.y/uF, 1.0));
@@ -170,21 +243,32 @@
         vec3 g2 = texture2D(uGround, pos*0.043+0.37).rgb;
         g = mix(g, g*(0.55+g2*1.1), 0.55);
         float wob = (g2.g-0.4)*1.1;
-        float pm = 1.0 - smoothstep(0.7,1.55, abs(pos.x-pathX(pos.y))+wob);
+        float bm = bendX(pos.y+0.5)-bendX(pos.y-0.5);                // the path keeps its width where it slants
+        float pm = 1.0 - smoothstep(0.7,1.55, abs(pos.x-pathX(pos.y))/sqrt(1.0+bm*bm)+wob);
         float lum = dot(g,vec3(0.3,0.59,0.11));
         vec3 dirt = vec3(0.80,0.63,0.44)*(0.62+lum*0.95);
+        // the floor of each season, by where this piece of ground lies
+        float sg = season(pos.y), wS=tri(sg,1.0), wM=tri(sg,2.0), wA=tri(sg,3.0), wW=tri(sg,4.0);
+        g = mix(g, g*vec3(1.02,1.10,0.78), wS);                                              // summer grass
+        g = mix(g, g*vec3(0.70,0.88,0.80), wM);                                              // rain-soaked
+        g = mix(g, vec3(lum)*vec3(1.95,1.12,0.42)+g*0.25, wA*0.62);                          // a carpet of fallen leaves
+        g = mix(g, mix(vec3(0.72,0.80,0.93), vec3(1.0), smoothstep(0.1,0.42,lum*0.6+g2.g*0.4)), wW*0.95);   // snow
+        dirt = mix(dirt, dirt*vec3(0.60,0.58,0.60), wM);                                     // mud
+        dirt = mix(dirt, vec3(0.80,0.84,0.93)*(0.82+lum*0.45), wW*0.8);                      // trodden snow
         vec3 gc = mix(g, dirt, pm*0.88) * uTint;
-        // dappled light sliding slowly across the floor
+        // dappled light sliding slowly across the floor (none under a monsoon sky)
         float dap = texture2D(uGround, pos*0.021 + vec2(uTime*0.004,0.0)).g;
-        gc *= 0.86 + smoothstep(0.32,0.6,dap)*0.34;
+        gc *= mix(0.86 + smoothstep(0.32,0.6,dap)*0.34, 0.96, wM*0.8);
         col = mix(gc, uFog, smoothstep(uFogNear,uFogFar,tt));
       }
       gl_FragColor = vec4(col,1.0);
     }`;
   const VS_SP = `attribute vec3 aPos; attribute vec2 aUV; attribute vec4 aCol; attribute float aKind;
     uniform vec3 uCam; uniform float uAspect,uF,uYaw,uPitch,uFogNear,uFogFar;
-    varying vec2 vUV; varying vec4 vCol; varying float vFog,vKind;
+    varying vec2 vUV; varying vec4 vCol; varying float vFog,vKind,vS;
+    ${G_SEASON}
     void main(){
+      vS = season(aPos.z);
       vec3 d = aPos-uCam; float cy=cos(uYaw), sy=sin(uYaw), cp=cos(uPitch), sp=sin(uPitch);
       float x1 = d.x*cy - d.z*sy, z1 = d.x*sy + d.z*cy;
       float y2 = d.y*cp + z1*sp, z2 = -d.y*sp + z1*cp;
@@ -193,7 +277,8 @@
     }`;
   const FS_SP = `precision mediump float;
     uniform sampler2D uAtlas; uniform vec3 uFog,uTint;
-    varying vec2 vUV; varying vec4 vCol; varying float vFog,vKind;
+    varying vec2 vUV; varying vec4 vCol; varying float vFog,vKind,vS;
+    ${G_GRADE}
     void main(){
       if(vKind>0.5){                                               // gateway light
         float d = length((vUV-0.5)*2.0);
@@ -206,7 +291,7 @@
       } else {
         vec4 c = texture2D(uAtlas, vUV);
         if(c.a<0.02) discard;
-        gl_FragColor = vec4(mix(c.rgb*uTint*vCol.rgb, uFog, vFog), c.a*vCol.a);
+        gl_FragColor = vec4(mix(grade(c.rgb, vS, vCol.r, vCol.g, vCol.b)*uTint, uFog, vFog), c.a*vCol.a);   // a painted sprite carries (seed, decid, up) in its colour
       }
     }`;
 
@@ -278,7 +363,7 @@
     if (!glOK) return;
     const cw = stage.clientWidth, ch = stage.clientHeight;
     const d = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(1.7e6 / Math.max(1, cw * ch))), w = Math.round(cw * d), h = Math.round(ch * d);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); fore.width = w; fore.height = h; g2.viewport(0, 0, w, h); }
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); fore.width = w; fore.height = h; g2.viewport(0, 0, w, h); if (fx) { fx.width = w; fx.height = h; } }
   }
 
   /* sprites: a seeded forest on both sides of the path, props near it, gateways on it */
@@ -290,7 +375,7 @@
     const PROPS = [['bush', 1.1], ['fern', 1.0], ['boulder', .9], ['flowers', .95], ['shrub', .95], ['log', .75], ['flowers', .8], ['fern', .8]];
     const nearGate = z => GATE.some(g => Math.abs(z - g) < 3.4);
     const pick = zone => {                                         // each chapter leans on different trees
-      const w = TREES.map(([n, , base]) => base * ({ 0: { autumn: 1.6 }, 1: { oak: 2.2, birch: 2 }, 2: { pine: 2.4, spruce: 2.4, autumn: .2 }, 3: { banyan: 3, birch: 1.6 }, 4: { autumn: 4, oak: 1.4 }, 5: { autumn: 2.5, birch: 2 } }[zone][n] || 1));
+      const w = TREES.map(([n, , base]) => { const k = { 0: { autumn: 1.6 }, 1: { oak: 2.4, birch: 2, banyan: 1.6, autumn: 0 }, 2: { banyan: 3.2, oak: 1.6, spruce: 1.4, birch: .6, autumn: 0 }, 3: { autumn: 3.2, oak: 2.6, birch: 2.4, pine: .45, spruce: .45, banyan: .6 }, 4: { pine: 2.4, spruce: 2.4, birch: 1.8, oak: 1, autumn: 0, banyan: 0 }, 5: { autumn: 2.5, birch: 2 } }[zone][n]; return base * (k == null ? 1 : k); });
       let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return TREES[i]; } return TREES[0];
     };
     for (let z = -4; z < ZEND + 46; z += 1.05) {
@@ -302,11 +387,11 @@
           const off = 2.9 + Math.pow(r(), 1.7) * 22, zz = z + (r() - .5) * 1.0;
           if (r() > thin || (nearGate(zz) && off < 4.6)) continue;
           const [name, hh] = pick(zone);
-          out.push({ n: name, x: pathX(zz) + side * off, z: zz, h: hh * (0.82 + r() * 0.42), s: r() * 6.28, flip: r() < .5 });
+          out.push({ n: name, x: pathX(zz) + side * off * lean(zz), z: zz, h: hh * (0.82 + r() * 0.42), s: r() * 6.28, flip: r() < .5 });
         }
         if (r() < .72) {
           const off = 1.75 + r() * 4.6, zz = z + (r() - .5), [name, hh] = PROPS[(r() * PROPS.length) | 0];
-          if (!(nearGate(zz) && off < 3.2)) out.push({ n: name, x: pathX(zz) + side * off, z: zz, h: hh * (0.8 + r() * 0.5), s: r() * 6.28, flip: r() < .5, prop: true });
+          if (!(nearGate(zz) && off < 3.2)) out.push({ n: zone === 4 && name === 'flowers' ? 'boulder' : name, x: pathX(zz) + side * off * lean(zz), z: zz, h: hh * (0.8 + r() * 0.5), s: r() * 6.28, flip: r() < .5, prop: true });   // no flowers in the snow
         }
       }
     }
@@ -316,7 +401,7 @@
       out.push({ glow: i, x, z: g + 0.06, h: 5.0 });
       out.push({ n: 'gate' + (i + 1), x, z: g - 0.02, h: .37, y: 4.352, sign: true, prop: true });   // GATE 01…05, carved in the lintel
       [[-2.9, .7, 'stone', 2.5], [3.0, 1.1, 'stone2', 1.9], [-4.3, 2.2, 'stone2', 1.6], [4.5, 2.6, 'stone', 2.9], [-2.3, -1.2, 'flowers', .8], [2.5, -1.0, 'fern', .9]]
-        .forEach(([dx, dz, n, h]) => out.push({ n, x: x + dx, z: g + dz, h, s: 0, prop: true }));
+        .forEach(([dx, dz, n, h]) => out.push({ n: i === 4 && n === 'flowers' ? 'boulder' : n, x: x + dx, z: g + dz, h, s: dx, prop: true }));
     });
     // the companies: a small tree beside the path for each, its logo on a board hanging from a branch
     SIGNS.forEach(([n, z, side]) => {
@@ -324,25 +409,25 @@
       for (let i = out.length - 1; i >= 0; i--) { const s = out[i]; if (s.gate == null && s.glow == null && s.z > z - 6 && s.z < z + 1.4 && Math.abs(s.x - x) < 3.1) out.splice(i, 1); }   // nothing in front of the board
       out.push({ n, x, z, h: 4.0, s: z, sign: true });
     });
+    const DECID = { oak: 1, birch: 1, banyan: 1, autumn: 1, pine: 0, spruce: 0 };
+    out.forEach(s => { s.sd = Math.abs((s.s || 0) * 7.13) % 1; s.dc = DECID[s.n] == null ? .5 : DECID[s.n]; });
     out.sort((a, b) => a.z - b.z);
     return out;
   }
 
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-  const FOGS = ['#f6d3bd', '#dde6c2', '#c6dadc', '#d9cae6', '#f4c89c', '#ffe2c6'].map(hex);
-  const TINTS = [[1, .94, .9], [.98, 1, .9], [.9, .98, 1], [.97, .91, 1], [1, .9, .8], [1, .96, .9]];
+  // one row per season: haze (and horizon), the light on everything, the zenith, and the air itself
+  const FOGS = ['#f6d3bd', '#e4eec6', '#b9c9cb', '#f3cd97', '#e9eef7', '#ffe2c6'].map(hex);
+  const TINTS = [[1, .94, .9], [1.02, 1.03, .88], [.84, .92, .94], [1.06, .94, .8], [.95, .98, 1.06], [1, .96, .9]];
+  const SKYT = ['#f6d3bd', '#74b8ea', '#6c828d', '#d7a98a', '#a9b9e4', '#ffe2c6'].map(hex);
+  const AIR = [[0, 9, 54, 46, 0], [.78, 9, 56, 48, 0], [.9, 5, 40, 34, .8], [.72, 9, 54, 46, .15], [.85, 7, 48, 42, .35], [0, 9, 54, 46, 0]];   // sky repainted · fog near · fog far (wide, tall screen) · haze over the far hills
   const GLOW = PROJECTS.map(p => hex(p.c));
-  function zoneMix(z, table) {                                     // blend chapter colours across each gateway
-    let f = 0; GATE.forEach(g => { f += sm(g - 7, g + 7, z); });
-    const i = Math.min(table.length - 2, Math.floor(f)), k = f - i;
-    return table[i].map((v, j) => lerp(v, table[i + 1][j], clamp(k)));
-  }
 
   function initGL() {
     try {
       pBG = prog(VS_BG, FS_BG); pSP = prog(VS_SP, FS_SP);
-      U_BG = unis(pBG, ['uSky', 'uMnt', 'uHill', 'uGround', 'uCam', 'uFog', 'uTint', 'uAspect', 'uF', 'uYaw', 'uPitch', 'uFogNear', 'uFogFar', 'uTime']);
-      U_SP = unis(pSP, ['uAtlas', 'uCam', 'uFog', 'uTint', 'uAspect', 'uF', 'uYaw', 'uPitch', 'uFogNear', 'uFogFar']);
+      U_BG = unis(pBG, ['uSky', 'uMnt', 'uHill', 'uGround', 'uCam', 'uFog', 'uTint', 'uAspect', 'uF', 'uYaw', 'uPitch', 'uFogNear', 'uFogFar', 'uTime', 'uSea', 'uSkyK', 'uHaze', 'uSkyT', 'uGate[0]', 'uBend[0]', 'uSway[0]']);
+      U_SP = unis(pSP, ['uAtlas', 'uCam', 'uFog', 'uTint', 'uAspect', 'uF', 'uYaw', 'uPitch', 'uFogNear', 'uFogFar', 'uGate[0]']);
       BG_P = gl.getAttribLocation(pBG, 'p');
       SP_ATTR = [['aPos', 3, 0], ['aUV', 2, 12], ['aCol', 4, 20], ['aKind', 1, 36]].map(a => [...a, gl.getAttribLocation(pSP, a[0])]);
       quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -358,17 +443,19 @@
     } catch (e) { console.warn('forest: WebGL unavailable —', e.message); glOK = false; document.body.classList.add('no-gl'); }
   }
 
+  const vis = [];
   function drawWorld(camZ) {
     const aspect = canvas.width / canvas.height, fov = (aspect < .8 ? 76 : 58) * Math.PI / 180, F = 1 / Math.tan(fov / 2);
     const cx = pathX(camZ) + mouse.x * .28, cyy = 1.58 + Math.sin(camZ * 1.9) * .03;
-    const yaw = Math.atan2(pathX(camZ + 7) - pathX(camZ), 7) + mouse.x * .07, pitch = .05 + mouse.y * .035;
-    const fog = zoneMix(camZ, FOGS), tint = zoneMix(camZ, TINTS), near = 9, far = aspect < .8 ? 46 : 54;
+    const yaw = look(camZ) + mouse.x * .07, pitch = .05 + mouse.y * .035;
+    const sea = camSeason(camZ), fog = mixS(sea, FOGS), tint = mixS(sea, TINTS), air = mixS(sea, AIR), near = air[1], far = aspect < .8 ? air[3] : air[2];
 
     gl.useProgram(pBG);
     [['uSky', tex.sky], ['uMnt', tex.mnt], ['uHill', tex.hill], ['uGround', tex.ground]].forEach(([n, tx], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx.tx); gl.uniform1i(U_BG[n], i); });
     gl.uniform3f(U_BG.uCam, cx, cyy, camZ); gl.uniform3fv(U_BG.uFog, fog); gl.uniform3fv(U_BG.uTint, tint);
     gl.uniform1f(U_BG.uAspect, aspect); gl.uniform1f(U_BG.uF, F); gl.uniform1f(U_BG.uYaw, yaw); gl.uniform1f(U_BG.uPitch, pitch);
     gl.uniform1f(U_BG.uFogNear, near); gl.uniform1f(U_BG.uFogFar, far); gl.uniform1f(U_BG.uTime, time);
+    gl.uniform1f(U_BG.uSea, sea); gl.uniform1f(U_BG.uSkyK, air[0]); gl.uniform1f(U_BG.uHaze, air[4]); gl.uniform3fv(U_BG.uSkyT, mixS(sea, SKYT)); gl.uniform1fv(U_BG['uGate[0]'], GATE); gl.uniform1fv(U_BG['uBend[0]'], BEND); gl.uniform1fv(U_BG['uSway[0]'], SWAY);
     SP_ATTR.forEach(([, , , l]) => gl.disableVertexAttribArray(l));
     gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(BG_P); gl.vertexAttribPointer(BG_P, 2, gl.FLOAT, false, 0, 0);
     gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.BLEND);
@@ -378,11 +465,18 @@
     const rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
     let lo = 0, hi = sprites.length; const zMax = camZ + far + 2;
     while (lo < hi) { const m = (lo + hi) >> 1; if (sprites[m].z < zMax) lo = m + 1; else hi = m; }
-    let n = 0, curT = -1; const runs = [];                           // runs: stretches of sprites that share a texture
-    for (let i = lo - 1; i >= 0 && n < MAXS; i--) {
-      const s = sprites[i]; if (s.z < camZ - 1) break;
+    // on a bend the view is no longer straight down z: gather what is in front of the camera, then paint it far → near along the view
+    vis.length = 0;
+    for (let i = lo - 1; i >= 0; i--) {
+      const s = sprites[i]; if (s.z < camZ - 28) break;
       const dx = s.x - cx, dz = s.z - camZ, depth = dx * fx + dz * fz;
-      if (depth < .35) continue;
+      if (depth < .35 || depth > far + 2 || Math.abs(dx * rx + dz * rz) > depth * aspect / F * 1.1 + 7) continue;
+      s.d = depth; vis.push(s);
+    }
+    vis.sort((a, b) => b.d - a.d);
+    let n = 0, curT = -1; const runs = [];                           // runs: stretches of sprites that share a texture
+    for (let i = Math.max(0, vis.length - MAXS); i < vis.length; i++) {
+      const s = vis[i], depth = s.d;
       let u0, v0, u1, v1, w, h = s.h, kind = 0, col = [1, 1, 1, 1], bx = s.x, by = 0;
       if (s.glow != null) {
         const pm = atlasMeta.portal, d = pm.door, pw = h * pm.ar, c = GLOW[s.glow];
@@ -393,6 +487,7 @@
       } else {
         const m = (s.sign ? signMeta : atlasMeta)[s.n]; if (!m) continue;
         w = h * m.ar; by = s.y || 0; u0 = s.flip ? m.u1 : m.u0; u1 = s.flip ? m.u0 : m.u1; v0 = m.v0; v1 = m.v1;
+        col[0] = s.sd; col[1] = s.dc;
         col[3] = sm(.35, 1.6, depth) * (1 - sm(far - 5, far + 1, depth));
         if (col[3] <= .003) continue;
       }
@@ -403,7 +498,7 @@
       for (let k = 0; k < 6; k++) {
         const [px, py, uu, vv] = P[k], q = o + k * STRIDE, sx = px + py * sway;
         spData[q] = bx + rx * sx; spData[q + 1] = by + py * h; spData[q + 2] = s.z + rz * sx;
-        spData[q + 3] = uu; spData[q + 4] = vv; spData[q + 5] = col[0]; spData[q + 6] = col[1]; spData[q + 7] = col[2]; spData[q + 8] = col[3]; spData[q + 9] = kind;
+        spData[q + 3] = uu; spData[q + 4] = vv; spData[q + 5] = col[0]; spData[q + 6] = col[1]; spData[q + 7] = kind ? col[2] : s.sign ? 0 : s.gate != null ? 8.9 * py - 7.95 : py; spData[q + 8] = col[3]; spData[q + 9] = kind;   // q+7 is 'up' for a painted sprite: only the very top of a gateway takes a cap of snow
       }
       n++;
     }
@@ -411,7 +506,7 @@
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.atlas.tx); gl.uniform1i(U_SP.uAtlas, 0);
     gl.uniform3f(U_SP.uCam, cx, cyy, camZ); gl.uniform3fv(U_SP.uFog, fog); gl.uniform3fv(U_SP.uTint, tint);
     gl.uniform1f(U_SP.uAspect, aspect); gl.uniform1f(U_SP.uF, F); gl.uniform1f(U_SP.uYaw, yaw); gl.uniform1f(U_SP.uPitch, pitch);
-    gl.uniform1f(U_SP.uFogNear, near); gl.uniform1f(U_SP.uFogFar, far);
+    gl.uniform1f(U_SP.uFogNear, near); gl.uniform1f(U_SP.uFogFar, far); gl.uniform1fv(U_SP['uGate[0]'], GATE);
     gl.bindBuffer(gl.ARRAY_BUFFER, spBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, spData.subarray(0, n * 6 * STRIDE));
     SP_ATTR.forEach(([, sz, off, l]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, sz, gl.FLOAT, false, STRIDE * 4, off); });
     runs.forEach(([from, tk], i) => { const to = i + 1 < runs.length ? runs[i + 1][0] : n; gl.bindTexture(gl.TEXTURE_2D, (tk ? tex.signs : tex.atlas).tx); gl.drawArrays(gl.TRIANGLES, from * 6, (to - from) * 6); });
@@ -518,6 +613,46 @@
     LP.end();
   }
 
+  /* ═════════ what falls through the air ═════════
+     Golden motes in summer, rain in the monsoon, leaves in autumn, snow in winter, petals when spring comes back.
+     Drawn on a 2D canvas over the forest; every flake's place is worked out from the clock, so nothing is stored. */
+  const fx = $('#fx'), fxc = fx && fx.getContext('2d'), raysEl = $('.rays');
+  const FXR = mulberry(23), FXP = Array.from({ length: 170 }, () => [FXR(), FXR(), FXR(), FXR()]);   // x, y, depth, phase
+  const LEAF = ['#e9a23b', '#d9642a', '#c2402a', '#f0c060', '#b5512a'], PETAL = ['#ffd3dc', '#f7b6c6', '#fff0f2'];
+  let fxDrawn = false, raysOp = -1;
+  function weather(sea, on) {
+    const w = k => Math.max(0, 1 - Math.abs(sea - k));
+    const ro = +(.26 * (1 - w(2) - w(4) * .6)).toFixed(3); if (raysEl && ro !== raysOp) { raysOp = ro; raysEl.style.opacity = ro; }   // no sunbeams in the rain
+    if (!fxc) return;
+    const W = fx.width, Hh = fx.height, u = Hh / 800, few = PHONE() ? .6 : 1, fr = x => x - Math.floor(x), t = time;
+    if (fxDrawn) { fxc.clearRect(0, 0, W, Hh); fxDrawn = false; }
+    if (!on || REDUCED) return;
+    const each = (n, k, fn) => { const m = Math.round(n * few * Math.min(1, k * 1.4)); for (let i = 0; i < m; i++) fn(FXP[i], i); if (m) fxDrawn = true; };
+    const blade = (x, y, s, rot, flip, col, a) => {                 // a leaf or a petal, tumbling
+      fxc.save(); fxc.translate(x, y); fxc.rotate(rot); fxc.scale(1, .3 + .7 * Math.abs(flip)); fxc.globalAlpha = a; fxc.fillStyle = col;
+      fxc.beginPath(); fxc.moveTo(-s, 0); fxc.quadraticCurveTo(0, -s * .8, s, 0); fxc.quadraticCurveTo(0, s * .8, -s, 0); fxc.fill(); fxc.restore();
+    };
+    let k = w(1);
+    if (k > .02) { fxc.fillStyle = '#fff3b8'; each(26, k, ([x, y, d, ph]) => {
+      fxc.globalAlpha = k * (.2 + .6 * (.5 + .5 * Math.sin(t * (1.2 + d) + ph * 30)));
+      fxc.beginPath(); fxc.arc(fr(x + Math.sin(t * .3 + ph * 9) * .03 + t * .004 * (d - .5)) * W, fr(y - t * (.008 + d * .012)) * Hh, (1.2 + d * 2.2) * u, 0, 6.283); fxc.fill(); }); }
+    k = w(2);
+    if (k > .02) { fxc.strokeStyle = '#eef6ff'; fxc.lineCap = 'round'; each(150, k, ([x, y, d]) => {
+      const yy = fr(y + t * (1.5 + d * 1.5)) * 1.15 - .08, xx = (x * 1.16 - yy * .13) * W, len = (16 + d * 30) * u;
+      fxc.globalAlpha = k * (.12 + d * .3); fxc.lineWidth = (.7 + d * .9) * u; fxc.beginPath(); fxc.moveTo(xx, yy * Hh); fxc.lineTo(xx - len * .13, yy * Hh + len); fxc.stroke(); }); }
+    k = w(3);
+    if (k > .02) each(34, k, ([x, y, d, ph], i) => blade(fr(x + t * .02 + Math.sin(t * (.6 + d * .5) + ph * 20) * .035) * W, (fr(y + t * (.05 + d * .07)) * 1.1 - .05) * Hh,
+      (5 + d * 9) * u, t * (.8 + ph) + ph * 40, Math.sin(t * (1.1 + d) + ph * 12), LEAF[i % LEAF.length], k * (.55 + d * .4)));
+    k = w(4);
+    if (k > .02) { fxc.fillStyle = '#fff'; each(120, k, ([x, y, d, ph]) => {
+      fxc.globalAlpha = k * (.35 + d * .6);
+      fxc.beginPath(); fxc.arc(fr(x + Math.sin(t * (.4 + d * .4) + ph * 20) * .02 + t * .006) * W, (fr(y + t * (.035 + d * .075)) * 1.06 - .03) * Hh, (1 + d * 2.6) * u, 0, 6.283); fxc.fill(); }); }
+    k = w(5);
+    if (k > .02) each(22, k, ([x, y, d, ph], i) => blade(fr(x + t * .015 + Math.sin(t * (.5 + d * .4) + ph * 20) * .04) * W, (fr(y + t * (.03 + d * .04)) * 1.1 - .05) * Hh,
+      (3 + d * 4.5) * u, t * (.6 + ph) + ph * 40, Math.sin(t * (.9 + d) + ph * 12), PETAL[i % PETAL.length], k * (.6 + d * .35)));
+    fxc.globalAlpha = 1;
+  }
+
   /* ═════════ cues ═════════ */
   function show(el, p, a, b, base = '', dy = 26) {
     const i = sm(a, a + .06, p), o = 1 - sm(b - .06, b, p), op = i * o;
@@ -552,9 +687,9 @@
   }
 
   /* ═════════ ambient sound ═════════
-     Off until asked for. Morning birds in the valley and the first stretch of
-     forest; rain as a gateway nears and through the projects; a little morning
-     again at the castle. Volumes ride the scroll and cross-fade. Web Audio
+     Off until asked for. Morning birds in spring and summer, thinner in autumn,
+     almost gone in winter; rain only in the monsoon (and, softer, inside the
+     room it leads to); a little morning again at the castle. Volumes ride the scroll and cross-fade. Web Audio
      gains, because iOS ignores HTMLAudioElement.volume. */
   const sndBtn = $('#sound'), SND = { birds: { src: ASSETS + 'sounds/morning-birds.mp3', max: .55 }, rain: { src: ASSETS + 'sounds/river-rainforest.mp3', max: .3 } };
   let sndOn = false, actx = null, sndBuilt = false;
@@ -576,12 +711,11 @@
     if (!sndBuilt) return;
     let b = 0, r = 0;
     if (sndOn && !document.hidden) {
-      if (s.type === 'front') b = 1;
-      else if (s.type === 'room') r = .85;
-      else if (s.type === 'finale') b = .6;
-      else if (s.intro) { b = 1 - sm(.55, .95, p) * .8; r = sm(.62, 1, p); }
-      else if (s.last) { r = 1 - sm(.05, .5, p); b = sm(.25, .75, p) * .6; }
-      else { r = 1; b = .12; }
+      // the season you hear: on a walk, the one you stand in; in a room, the one you came from, giving way to the next as you leave
+      const room_ = s.type === 'room', sea = room_ ? s.i + sm(.8, 1, p) : s.type === 'walk' ? camSeason(camZ) : s.type === 'finale' ? 5 : 0;
+      const w = k => Math.max(0, 1 - Math.abs(sea - k));
+      r = w(2) * (room_ ? .55 : 1);                                  // rain: only in the monsoon
+      b = (w(0) + w(1) * .75 + w(3) * .45 + w(4) * .15 + w(5) * .75) * (room_ ? .3 : s.type === 'finale' ? .6 : 1);   // birds: full in spring, thinner as the year cools, far off inside a room
     }
     for (const [k, target] of [['birds', b], ['rain', r]]) {
       const o = SND[k]; o.v += (target * o.max - o.v) * (1 - Math.exp(-dt * 1.5));
@@ -642,6 +776,7 @@
     veil.style.opacity = Math.max(vl, jumpK).toFixed(3);
     cueEl.style.opacity = (1 - sm(.02, .12, tt)).toFixed(3);
     bar.style.transform = `scaleX(${(tt / TOTAL).toFixed(4)})`;
+    steps(s, p);
     setTab(tt < introWalk.a * .85 ? 'front' : tt < firstRoom.a - .25 ? 'about' : tt < lastWalk.a + lastWalk.len * .55 ? 'work' : 'finale');
     // the forest, then (in the valley and at the castle) the painted layers over it
     canvas.style.visibility = forest || painted ? 'visible' : 'hidden';
@@ -650,6 +785,7 @@
       if (forest && ready) drawWorld(camZ); else if (painted) gl.clear(gl.COLOR_BUFFER_BIT);
       if (painted) paint(painted, frontOp);
     }
+    weather(camSeason(camZ), forest && glOK && ready && s.type === 'walk');
     birds(painted && painted.cmd.birds, frontOp);
     // 17 → 18: the changing digits roll up once the stats have arrived
     const sv = statsEl.style.visibility !== 'hidden' && +statsEl.style.opacity > .45;
