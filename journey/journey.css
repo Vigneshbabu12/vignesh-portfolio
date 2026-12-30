@@ -302,10 +302,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .steps button:focus-visible{outline:2px solid #fff6ea;outline-offset:1px}
 .steps i{display:block;width:26px;height:2px;margin:0 2px;border-radius:2px;background:rgba(255,246,234,.2);overflow:hidden}
 .steps i b{display:block;height:100%;background:rgba(255,246,234,.9);transform-origin:0 50%;transform:scaleX(0)}
-.sign{bottom:max(9svh,74px)}                                        /* the gateway's name sits clear of the strip, on a short screen too */
+.sign{bottom:max(9svh,calc(74px + env(safe-area-inset-bottom,0px)))}   /* the gateway's name sits clear of the strip: on a short screen, and where a phone's home bar lifts the strip */
 @media(max-width:820px){
   .steps{bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:4px 6px 4px 12px}
   .steps button{height:30px;min-width:32px;padding:0 6px;font-size:11px}
   .steps i{width:16px;margin:0 1px}
-  .sign{bottom:calc(9svh + 14px)}                                   /* the gateway's name sits clear of the strip */
+  .sign{bottom:max(calc(9svh + 14px),calc(64px + env(safe-area-inset-bottom,0px)))}   /* strip: 12px up + 38px tall, then a 14px gap; both rise together over the home bar */
 }
